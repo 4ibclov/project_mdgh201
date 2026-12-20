@@ -1,0 +1,958 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Physics Animation Simulator</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 30px;
+    background: #151515;
+    color: #eeeeee;
+    font-family: Arial, sans-serif;
+}
+
+main {
+    max-width: 1050px;
+    margin: auto;
+}
+
+h1 {
+    font-size: 25px;
+    margin-bottom: 8px;
+}
+
+h3 {
+    font-size: 16px;
+}
+
+.subtitle {
+    color: #999;
+    margin-bottom: 28px;
+    font-size: 14px;
+}
+
+.panel {
+    background: #202020;
+    border: 1px solid #383838;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 18px;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 15px;
+}
+
+input, button {
+    background: #303030;
+    color: white;
+    border: 1px solid #555;
+    border-radius: 5px;
+    padding: 9px 12px;
+}
+
+input {
+    width: 105px;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:hover {
+    background: #454545;
+}
+
+.models {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+.model {
+    background: #202020;
+    border: 1px solid #383838;
+    border-radius: 10px;
+    padding: 15px;
+    min-width: 0;
+}
+
+.model h3 {
+    margin: 0 0 6px;
+}
+
+.model p {
+    color: #999;
+    font-size: 12px;
+    margin: 0;
+}
+
+canvas {
+    width: 100%;
+    display: block;
+    background: #191919;
+    border-radius: 6px;
+}
+
+.motion {
+    height: 105px;
+    margin-top: 15px;
+}
+
+.graph {
+    height: 300px;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.stat {
+    background: #292929;
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.stat strong {
+    display: block;
+    margin-top: 6px;
+    font-size: 15px;
+}
+
+.note {
+    color: #999;
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+.status {
+    color: #aaa;
+    font-size: 13px;
+    margin-top: 12px;
+}
+
+@media(max-width: 700px) {
+    body {
+        padding: 15px;
+    }
+
+    .models {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>Physics Animation Simulator</h1>
+<p class="subtitle">
+일반 좌표 보간 · 단진동 · 감쇠 진동 비교
+</p>
+
+<!-- 실험 변수 입력 -->
+<section class="panel">
+
+    <h3>실험 변수 설정</h3>
+
+    <div class="controls">
+
+        <label>
+            용수철 상수 k (N/m):
+            <input
+                type="number"
+                id="spring"
+                value="9"
+                min="0.1"
+                max="100"
+                step="0.1"
+            >
+        </label>
+
+        <label>
+            감쇠 계수 c (N·s/m):
+            <input
+                type="number"
+                id="damping"
+                value="2"
+                min="0"
+                max="20"
+                step="0.1"
+            >
+        </label>
+
+        <span id="timeLabel">시간: 0.00초</span>
+        <button id="apply">실험값 적용</button>
+        <button id="play">재생</button>
+        <button id="reset">초기화</button>
+
+    </div>
+
+    <p class="status" id="status">
+        실험 준비 완료
+    </p>
+
+</section>
+
+<!-- 세 가지 애니메이션 -->
+<section class="models">
+
+    <div class="model">
+
+        <h3>A. 좌표 보간</h3>
+        <p>일정한 속도로 목표 위치까지 이동</p>
+
+        <canvas id="canvasA" class="motion"></canvas>
+
+        <div class="stats">
+
+            <div class="stat">
+                최대 변위
+                <strong id="maxA">-</strong>
+            </div>
+
+            <div class="stat">
+                안정화 시간
+                <strong id="stableA">-</strong>
+            </div>
+
+            <div class="stat">
+                진동 주기
+                <strong>N/A</strong>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="model">
+
+        <h3>B. 단진동</h3>
+        <p>감쇠 없이 일정한 진폭 유지</p>
+
+        <canvas id="canvasB" class="motion"></canvas>
+
+        <div class="stats">
+
+            <div class="stat">
+                최대 변위
+                <strong id="maxB">-</strong>
+            </div>
+
+            <div class="stat">
+                안정화 시간
+                <strong id="stableB">-</strong>
+            </div>
+
+            <div class="stat">
+                진동 주기
+                <strong id="periodB">-</strong>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="model">
+
+        <h3>C. 감쇠 진동</h3>
+        <p>진폭이 점차 감소하는 운동</p>
+
+        <canvas id="canvasC" class="motion"></canvas>
+
+        <div class="stats">
+
+            <div class="stat">
+                최대 변위
+                <strong id="maxC">-</strong>
+            </div>
+
+            <div class="stat">
+                안정화 시간
+                <strong id="stableC">-</strong>
+            </div>
+
+            <div class="stat">
+                진동 주기
+                <strong id="periodC">-</strong>
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+<!-- 그래프 -->
+<section class="panel">
+
+    <h3>시간에 따른 변위 그래프</h3>
+
+    <canvas id="graph" class="graph"></canvas>
+
+    <p class="note">
+        가로축: 시간(s) / 세로축: 변위(m)<br>
+        흰색: 좌표 보간 / 파란색: 단진동 / 주황색: 감쇠 진동
+    </p>
+
+</section>
+
+<!-- 실험 조건 -->
+<section class="panel">
+
+    <h3>실험 조건</h3>
+
+    <p class="note" id="experimentInfo">
+        질량 m = 1 kg<br>
+        초기 변위 x₀ = 1 m<br>
+        초기 속도 v₀ = 0 m/s<br>
+        시간 간격 Δt = 0.01초<br>
+        전체 시뮬레이션 시간 = 20초<br>
+        안정화 기준 = 초기 변위의 5% 이내
+    </p>
+
+</section>
+
+</main>
+
+<script>
+
+// ====================================
+// 1. 기본 실험 조건
+// ====================================
+
+const m = 1;
+
+let k = 9;
+let c = 2;
+
+const x0 = 1;
+const v0 = 0;
+
+const dt = 0.01;
+const duration = 20;
+const steps = Math.round(duration / dt);
+
+
+// ====================================
+// 2. HTML 요소 가져오기
+// ====================================
+
+const springInput = document.getElementById("spring");
+const dampingInput = document.getElementById("damping");
+
+const applyButton = document.getElementById("apply");
+const playButton = document.getElementById("play");
+const resetButton = document.getElementById("reset");
+
+
+// ====================================
+// 3. 시뮬레이션 데이터
+// ====================================
+
+let dataA = [];
+let dataB = [];
+let dataC = [];
+
+let currentTime = 0;
+let playing = false;
+let animationStart = 0;
+
+
+// ====================================
+// 4. 일반 좌표 보간
+// ====================================
+
+function calculateInterpolation(t) {
+
+    const movementTime = 2;
+
+    if (t >= movementTime) {
+        return 0;
+    }
+
+    return x0 * (1 - t / movementTime);
+}
+
+
+// ====================================
+// 5. 단진동
+// ====================================
+
+function calculateHarmonic(t) {
+
+    const omega = Math.sqrt(k / m);
+
+    return x0 * Math.cos(omega * t);
+
+}
+
+
+// ====================================
+// 6. 감쇠 진동
+// 반암시적 오일러 방법
+// ====================================
+
+function calculateDamped() {
+
+    let x = x0;
+    let v = v0;
+
+    const result = [];
+
+    for (let i = 0; i <= steps; i++) {
+
+        result.push(x);
+
+        // 가속도 계산
+        const acceleration = (-k * x - c * v) / m;
+
+        // 속도 갱신
+        v += acceleration * dt;
+
+        // 위치 갱신
+        x += v * dt;
+
+    }
+
+    return result;
+
+}
+
+
+// ====================================
+// 7. 안정화 시간 계산
+// ====================================
+
+function calculateStableTime(data) {
+
+    const threshold = Math.abs(x0) * 0.05;
+
+    let lastOutside = -1;
+
+    for (let i = 0; i < data.length; i++) {
+
+        if (Math.abs(data[i]) > threshold) {
+            lastOutside = i;
+        }
+
+    }
+
+    // 시뮬레이션 종료까지 안정화되지 않은 경우
+    if (lastOutside === data.length - 1) {
+        return null;
+    }
+
+    return (lastOutside + 1) * dt;
+
+}
+
+
+// ====================================
+// 8. 최대 변위 계산
+// ====================================
+
+function calculateMax(data) {
+
+    return Math.max(
+        ...data.map(x => Math.abs(x))
+    );
+
+}
+
+
+// ====================================
+// 9. 진동 주기 계산
+// ====================================
+
+function calculatePeriod(data) {
+
+    const peaks = [];
+
+    // 양의 방향 최대점 탐색
+    for (let i = 1; i < data.length - 1; i++) {
+
+        if (
+            data[i] > data[i - 1] &&
+            data[i] >= data[i + 1]
+        ) {
+            peaks.push(i * dt);
+        }
+
+    }
+
+    if (peaks.length < 2) {
+        return null;
+    }
+
+    // 연속된 양의 최대점 사이의 시간
+    return peaks[1] - peaks[0];
+
+}
+
+
+// ====================================
+// 10. 전체 실험 데이터 생성
+// ====================================
+
+function generateData() {
+
+    dataA = [];
+    dataB = [];
+
+    dataC = [];
+
+    // 감쇠 진동 계산
+    dataC = calculateDamped();
+
+    for (let i = 0; i <= steps; i++) {
+
+        const t = i * dt;
+
+        dataA.push(calculateInterpolation(t));
+
+        dataB.push(calculateHarmonic(t));
+
+    }
+
+    updateStatistics();
+
+    drawAll();
+
+}
+
+
+// ====================================
+// 11. 실험 결과 표시
+// ====================================
+
+function updateStatistics() {
+
+    const omega = Math.sqrt(k / m);
+
+    const criticalC = 2 * Math.sqrt(m * k);
+
+    const dampedOmegaSquared =
+        omega * omega -
+        Math.pow(c / (2 * m), 2);
+
+    // 최대 변위
+    document.getElementById("maxA").textContent =
+        calculateMax(dataA).toFixed(3) + " m";
+
+    document.getElementById("maxB").textContent =
+        calculateMax(dataB).toFixed(3) + " m";
+
+    document.getElementById("maxC").textContent =
+        calculateMax(dataC).toFixed(3) + " m";
+
+
+    // 안정화 시간
+    const stableA = calculateStableTime(dataA);
+    const stableB = calculateStableTime(dataB);
+    const stableC = calculateStableTime(dataC);
+
+    document.getElementById("stableA").textContent =
+        stableA === null ? "미도달" : stableA.toFixed(2) + " s";
+
+    document.getElementById("stableB").textContent =
+        stableB === null ? "미도달" : stableB.toFixed(2) + " s";
+
+    document.getElementById("stableC").textContent =
+        stableC === null ? "미도달" : stableC.toFixed(2) + " s";
+
+
+    // 단진동 주기
+    document.getElementById("periodB").textContent =
+        (2 * Math.PI / omega).toFixed(3) + " s";
+
+
+    // 감쇠 진동 주기
+    const periodC = calculatePeriod(dataC);
+
+    document.getElementById("periodC").textContent =
+        c < criticalC && periodC !== null
+            ? periodC.toFixed(3) + " s"
+            : "진동 없음";
+
+
+    // 감쇠 상태 표시
+    let condition = "";
+
+    if (Math.abs(c - criticalC) < 0.000001) {
+
+        condition = "임계 감쇠";
+
+    } else if (c < criticalC) {
+
+        condition = "부족 감쇠";
+
+    } else {
+
+        condition = "과대 감쇠";
+
+    }
+
+    document.getElementById("status").textContent =
+        "임계 감쇠 계수: " + criticalC.toFixed(3) +
+        " | 현재 상태: " + condition;
+
+
+    // 실험 조건 표시
+    document.getElementById("experimentInfo").innerHTML =
+        "질량 m = " + m + " kg<br>" +
+        "용수철 상수 k = " + k + " N/m<br>" +
+        "감쇠 계수 c = " + c + " N·s/m<br>" +
+        "초기 변위 x₀ = " + x0 + " m<br>" +
+        "초기 속도 v₀ = " + v0 + " m/s<br>" +
+        "시간 간격 Δt = " + dt + "초<br>" +
+        "전체 시뮬레이션 시간 = " + duration + "초<br>" +
+        "안정화 기준 = 초기 변위의 5% 이내";
+
+}
+
+
+// ====================================
+// 12. 오브젝트 그리기
+// ====================================
+
+function drawMotion(canvasId, x) {
+
+    const canvas = document.getElementById(canvasId);
+
+    const ctx = canvas.getContext("2d");
+
+    const width = canvas.width = canvas.clientWidth;
+    const height = canvas.height = 105;
+
+    ctx.clearRect(0, 0, width, height);
+
+    const center = width / 2;
+
+    const scale = Math.min(width * 0.35, 130);
+
+    // 목표 위치
+    ctx.strokeStyle = "#777";
+    ctx.setLineDash([4, 4]);
+
+    ctx.beginPath();
+    ctx.moveTo(center, 10);
+    ctx.lineTo(center, height - 10);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+
+    // 오브젝트 위치
+    const position = center + x * scale;
+
+    ctx.fillStyle = "#eeeeee";
+
+    ctx.beginPath();
+    ctx.arc(position, height / 2, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 목표 위치 텍스트
+    ctx.fillStyle = "#999";
+    ctx.font = "11px Arial";
+
+    ctx.fillText("목표 위치", center - 27, height - 5);
+
+}
+
+
+// ====================================
+// 13. 변위 그래프 그리기
+// ====================================
+
+
+function drawGraph() {
+
+    const canvas = document.getElementById("graph");
+    const ctx = canvas.getContext("2d");
+
+    const width = canvas.width = canvas.clientWidth;
+    const height = canvas.height = 300;
+
+    ctx.clearRect(0, 0, width, height);
+
+    const left = 42;
+    const right = width - 15;
+
+    const top = 20;
+    const bottom = height - 30;
+
+    const graphWidth = right - left;
+    const graphHeight = bottom - top;
+
+    function px(t) {
+        return left + (t / duration) * graphWidth;
+    }
+
+    function py(x) {
+        return top + ((1.2 - x) / 2.4) * graphHeight;
+    }
+
+    // 1. 그래프 격자
+    ctx.strokeStyle = "#383838";
+    ctx.lineWidth = 1;
+
+    for (let value = -1; value <= 1; value += 0.5) {
+
+        const y = py(value);
+
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(right, y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#999";
+        ctx.font = "11px Arial";
+        ctx.fillText(value.toFixed(1), 5, y + 4);
+    }
+
+    // 2. 시간축
+    for (let t = 0; t <= duration; t += 5) {
+
+        const x = px(t);
+
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, bottom);
+        ctx.stroke();
+
+        ctx.fillStyle = "#999";
+        ctx.fillText(t + "s", x - 8, height - 8);
+    }
+
+    // 3. 현재까지 진행된 데이터의 범위
+    const maxIndex = Math.min(
+        Math.floor(currentTime / dt),
+        steps
+    );
+
+    // 4. 그래프 선 그리기
+    function drawLine(data, color) {
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        for (let i = 0; i <= maxIndex; i++) {
+
+            const x = px(i * dt);
+            const y = py(data[i]);
+
+            if (i === 0) {
+                ctx.moveTo(x, y);
+            } else {
+                ctx.lineTo(x, y);
+            }
+        }
+
+        ctx.stroke();
+    }
+
+    // 세 가지 모델을 현재 시간까지만 표시
+    drawLine(dataA, "#eeeeee");
+    drawLine(dataB, "#65a8ff");
+    drawLine(dataC, "#ffad66");
+
+    // 5. 현재 시간 표시선
+    const currentX = px(currentTime);
+
+    ctx.strokeStyle = "#aaaaaa";
+    ctx.setLineDash([3, 4]);
+
+    ctx.beginPath();
+    ctx.moveTo(currentX, top);
+    ctx.lineTo(currentX, bottom);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+}
+
+
+
+// ====================================
+// 14. 전체 화면 갱신
+// ====================================
+
+function drawAll() {
+
+    const index = Math.min(
+        Math.floor(currentTime / dt),
+        steps
+    );
+
+    drawMotion("canvasA", dataA[index]);
+    drawMotion("canvasB", dataB[index]);
+    drawMotion("canvasC", dataC[index]);
+
+    drawGraph();
+
+    const timeLabel = document.getElementById("timeLabel");
+
+    if (timeLabel) {
+        timeLabel.textContent =
+            "시간: " + currentTime.toFixed(2) + "초";
+    }
+
+}
+
+
+// ====================================
+// 15. 애니메이션 재생
+// ====================================
+
+function animate(timestamp) {
+
+    if (!playing) return;
+
+    if (!animationStart) {
+
+        animationStart = timestamp;
+
+    }
+
+    currentTime = Math.min(
+        (timestamp - animationStart) / 1000,
+        duration
+    );
+
+    drawAll();
+
+    if (currentTime < duration) {
+
+        requestAnimationFrame(animate);
+
+    } else {
+
+        playing = false;
+        animationStart = 0;
+
+        playButton.textContent = "재생";
+
+    }
+
+}
+
+
+// ====================================
+// 16. 실험값 적용
+// ====================================
+
+function updateExperiment() {
+
+    const newK = Number(springInput.value);
+    const newC = Number(dampingInput.value);
+
+    if (
+        !Number.isFinite(newK) ||
+        !Number.isFinite(newC) ||
+        newK < 0.1 || newK > 100 ||
+        newC < 0 || newC > 20
+    ) {
+
+        alert(
+            "용수철 상수는 0.1~100, " +
+            "감쇠 계수는 0~20 범위로 입력해 주세요."
+        );
+
+        return;
+
+    }
+
+    k = newK;
+    c = newC;
+
+    playing = false;
+
+    currentTime = 0;
+    animationStart = 0;
+
+    playButton.textContent = "재생";
+
+    generateData();
+
+}
+
+
+// ====================================
+// 17. 버튼 이벤트
+// ====================================
+
+applyButton.addEventListener(
+    "click",
+    updateExperiment
+);
+
+
+playButton.addEventListener("click", () => {
+
+    if (playing) {
+
+        playing = false;
+        animationStart = 0;
+
+        playButton.textContent = "재생";
+
+        return;
+
+    }
+
+    if (currentTime >= duration) {
+
+        currentTime = 0;
+
+    }
+
+    playing = true;
+    animationStart = 0;
+
+    playButton.textContent = "일시정지";
+
+    requestAnimationFrame(animate);
+
+});
+
+
+resetButton.addEventListener("click", () => {
+
+    playing = false;
+
+    currentTime = 0;
+    animationStart = 0;
+
+    playButton.textContent = "재생";
+
+    drawAll();
+
+});
+
+
+// ====================================
+// 18. 최초 실행
+// ====================================
+
+generateData();
+
+</script>
+
+</body>
+</html>
